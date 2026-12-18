@@ -7,6 +7,7 @@
 <style>
   :root { --bg: #f6f3ee; --fg: #2b2b2b; --muted: #9a948a; --accent: #3f7d6e; --over: #a08a5c; }
   * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
   body { margin: 0; font: 16px/1.4 system-ui, sans-serif; background: var(--bg); color: var(--fg); display: flex; flex-direction: column; align-items: center; min-height: 100vh; }
   #circle-wrap { position: relative; width: min(92vw, 78vh); aspect-ratio: 1; margin-top: 1rem; }
   #circle-wrap::before { content: ''; position: absolute; inset: 8%; border: 2px dashed var(--muted); border-radius: 50%; opacity: .4; }
@@ -21,11 +22,18 @@
   #timer { font: 600 clamp(32px, 9vmin, 88px) ui-monospace, monospace; font-variant-numeric: tabular-nums; }
   /* Overtime: gentle only, speakers are never cut off. */
   body.over:not([data-fx=none]) #timer { color: var(--over); }
-  body.over[data-fx=glow] .name.speaking { animation: glow 3s ease-in-out infinite; }
+  body.over[data-fx=glow] .name.speaking { animation: glow var(--glow-speed, 3s) ease-in-out infinite; }
   @keyframes glow { 50% { box-shadow: 0 0 22px 8px var(--accent); } }
   .drift { position: absolute; pointer-events: none; font-size: clamp(20px, 3.5vmin, 34px); animation: drift 5s ease-out forwards; }
   @keyframes drift { from { transform: translate(-50%, -50%); opacity: 0; } 15% { opacity: 1; }
                      to { transform: translate(calc(-50% + var(--dx)), -220px); opacity: 0; } }
+  #fx-layer { position: fixed; inset: 0; pointer-events: none; z-index: 10; overflow: hidden; }
+  #cracks { width: 100%; height: 100%; }
+  #cracks path { fill: none; vector-effect: non-scaling-stroke; stroke-linecap: round; stroke-linejoin: round; }
+  #cracks .crack-hi { stroke: rgba(120, 120, 120, .25); stroke-width: 4; }
+  #cracks .crack { stroke: rgba(30, 30, 30, .8); stroke-width: 1.4; }
+  .gif { position: absolute; border-radius: 8px; box-shadow: 0 6px 24px rgba(0, 0, 0, .25); animation: pop .35s ease-out; }
+  @keyframes pop { from { transform: scale(.3); opacity: 0; } }
   @media (prefers-reduced-motion: reduce) { body.over[data-fx=glow] .name.speaking { animation: none; box-shadow: 0 0 16px 4px var(--accent); } }
   #round { color: var(--muted); font-size: .9em; }
   .controls button, #settings button { font: inherit; padding: .4em 1em; border-radius: 6px; border: 1px solid var(--muted); background: transparent; color: var(--fg); cursor: pointer; }
@@ -63,6 +71,8 @@
       <textarea id="s-names" rows="6"></textarea></label>
     <label>Seconds per turn <input id="s-secs" type="number" min="5" step="5"></label>
     <label>When time runs over <select id="s-fx"></select></label>
+    <label id="s-fxi-label">Effect contents
+      <textarea id="s-fxi" rows="4"></textarea></label>
     <label>Questions, one per round (the last one repeats)
       <textarea id="s-qs" rows="3" placeholder="What do we want to think about?&#10;What do you appreciate in each other?"></textarea></label>
     <div class="row">
@@ -72,6 +82,7 @@
     <p class="hint" id="saved" aria-live="polite"></p>
     <p class="hint">Everything is in the link. Bookmark or share it to reuse this circle.</p>
   </details>
+  <div id="fx-layer" aria-hidden="true"><svg id="cracks" viewBox="0 0 100 100" preserveAspectRatio="none"></svg></div>
   <script type="module" src="app.js"></script>
 </body>
 </html>

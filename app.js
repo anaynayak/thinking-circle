@@ -1,5 +1,6 @@
-import { parse, toSearch, questionFor, EFFECTS } from './config.js';
+import { parse, toSearch, questionFor, fxItems, EFFECTS } from './config.js';
 import * as R from './round.js';
+import { intensity, spawnEvery, stageItem, crackPath } from './fx.js';
 
 let cfg = parse(location.search);
 let s = R.newState();
@@ -21,15 +22,63 @@ function tick() {
   t.textContent = fmt(left);
   const over = s.current >= 0 && left < 0;
   document.body.classList.toggle('over', over);
-  if (over) drift();
+  if (!over) { if ($('fx-layer').childElementCount > 1 || $('cracks').childElementCount) clearFx(); return; }
+  const k = intensity(-left, turnMs());
+  document.body.style.setProperty('--glow-speed', Math.max(0.4, 3 / 2 ** k) + 's');
+  const e = EFFECTS[cfg.fx];
+  if (!e.every || Date.now() - lastSpawn < spawnEvery(k, e.every)) return;
+  lastSpawn = Date.now();
+  const items = fxItems(cfg);
+  if (e.kind === 'cracks') crack(k);
+  else if (!items.length) return;
+  else if (e.kind === 'drift') drift(stageItem(items, k), k);
+  else if (e.kind === 'gif') gif(k, items);
 }
 
-let lastDrift = 0;
-// Fun effects: an emoji floats up from the speaker's name every couple of seconds.
-function drift() {
-  const emoji = EFFECTS[cfg.fx].emoji;
-  if (!emoji || Date.now() - lastDrift < 1500 || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  lastDrift = Date.now();
+let lastSpawn = 0;
+const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function clearFx() {
+  $('cracks').replaceChildren();
+  $('fx-layer').querySelectorAll('.gif').forEach(g => g.remove());
+}
+
+// Cracks radiate from a few impact points, so the screen looks shattered rather than scribbled on.
+let impacts = [];
+function crack(k) {
+  const svg = $('cracks');
+  if (!svg.childElementCount) impacts = [];
+  if (!impacts.length || Math.random() < 0.2) impacts.push([10 + Math.random() * 80, 10 + Math.random() * 80]);
+  const d = crackPath(k, Math.random, ...impacts[Math.floor(Math.random() * impacts.length)]);
+  for (const cls of ['crack-hi', 'crack']) {
+    const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    p.setAttribute('d', d);
+    p.setAttribute('class', cls);
+    svg.append(p);
+  }
+  while (svg.childElementCount > 200) svg.firstChild.remove();
+}
+
+function gif(k, urls) {
+  if (reducedMotion()) return;
+  const layer = $('fx-layer');
+  const img = new Image();
+  img.className = 'gif';
+  img.alt = '';
+  img.src = urls[Math.floor(Math.random() * urls.length)];
+  img.style.width = 160 + 40 * Math.min(k, 5) + 'px';
+  img.style.left = Math.random() * 80 + 'vw';
+  img.style.top = Math.random() * 75 + 'vh';
+  img.style.rotate = Math.round(Math.random() * 20 - 10) + 'deg';
+  img.onerror = () => img.remove();
+  layer.append(img);
+  const gifs = layer.querySelectorAll('.gif');
+  if (gifs.length > 12) gifs[0].remove();
+}
+
+// An emoji floats up from the speaker's name, bigger as overtime grows.
+function drift(emoji, k) {
+  if (reducedMotion()) return;
   const from = $('circle').children[s.current];
   const f = document.createElement('span');
   f.className = 'drift';
@@ -38,6 +87,7 @@ function drift() {
   f.style.left = from.style.left;
   f.style.top = from.style.top;
   f.style.setProperty('--dx', Math.round(Math.random() * 80 - 40) + 'px');
+  f.style.scale = 1 + 0.3 * Math.min(k, 4);
   f.onanimationend = () => f.remove();
   $('circle-wrap').append(f);
 }
@@ -106,14 +156,23 @@ function fillSettings() {
   $('s-names').value = cfg.names.join('\n');
   $('s-secs').value = Math.round(cfg.mins * 60);
   $('s-fx').value = cfg.fx;
+  showFxItems(fxItems(cfg));
+}
+// The contents box follows the chosen effect, prefilled with its defaults.
+function showFxItems(items) {
+  const has = !!EFFECTS[$('s-fx').value].items;
+  $('s-fxi-label').hidden = !has;
+  $('s-fxi-label').firstChild.textContent = EFFECTS[$('s-fx').value].kind === 'gif' ? 'GIF URLs, one per line' : 'Emoji, one per line (each later one appears as overtime grows)';
+  $('s-fxi').value = has ? items.join('\n') : '';
   $('s-qs').value = cfg.qs.join('\n');
 }
 $('s-fx').append(...Object.entries(EFFECTS).map(([k, e]) => new Option(e.label + (e.emoji ? ' ' + e.emoji : ''), k)));
+$('s-fx').onchange = () => showFxItems(EFFECTS[$('s-fx').value].items || []);
 fillSettings();
 if (!n()) $('settings').open = true;
 
 $('save').onclick = async () => {
-  const search = toSearch({ names: lines('s-names'), mins: +(Number($('s-secs').value) / 60).toFixed(4) || cfg.mins, qs: lines('s-qs'), fx: $('s-fx').value });
+  const search = toSearch({ names: lines('s-names'), mins: +(Number($('s-secs').value) / 60).toFixed(4) || cfg.mins, qs: lines('s-qs'), fx: $('s-fx').value, fxi: lines('s-fxi') });
   const old = cfg;
   cfg = parse(search);
   history.replaceState(null, '', search);
@@ -137,5 +196,5 @@ $('shuffle').onclick = () => {
   $('s-names').value = l.join('\n');
 };
 
-setInterval(tick, 250);
+setInterval(tick, 100);
 render();

@@ -1,12 +1,30 @@
 // Run: node test.mjs
 import assert from 'node:assert/strict';
-import { parse, toSearch, questionFor, DEFAULT_MINS, DEFAULT_FX } from './config.js';
+import { parse, toSearch, questionFor, fxItems, EFFECTS, DEFAULT_MINS, DEFAULT_FX } from './config.js';
 import { newState, give, next, pass, stop, newRound, isComplete } from './round.js';
+import { intensity, spawnEvery, stageItem, crackPath } from './fx.js';
+
+// fx
+assert.equal(intensity(-1000, 180000), 0, 'no intensity before overtime');
+assert.equal(intensity(45000, 180000), 1, '3-minute turn: doubles every 45 s');
+assert.equal(intensity(5000, 10000), 1, 'short turns still wait at least 5 s per doubling');
+assert.equal(spawnEvery(0, 1500), 1500);
+assert.equal(spawnEvery(2, 1500), 375, 'two doublings = 4x as often');
+assert.equal(spawnEvery(20, 1500), 120, 'capped');
+assert.deepEqual([0, 1.9, 2.5, 9].map(k => stageItem(['a', 'b', 'c'], k)), ['a', 'a', 'b', 'c']);
+assert.equal(stageItem(['a'], 9), 'a', 'single item stays put');
+const segs = k => crackPath(k, () => 0.5).split(' L').length;
+assert.ok(segs(4) > segs(0), 'cracks get longer with intensity');
+assert.ok(EFFECTS.giphy.items.every(u => u.startsWith('https://media.giphy.com/media/')));
+assert.deepEqual(fxItems(parse('?fx=giphy')), EFFECTS.giphy.items, 'defaults when the link has none');
+assert.deepEqual(fxItems(parse('?fx=giphy&fxi=javascript:alert(1)&fxi=https://x.test/a.gif')), ['https://x.test/a.gif'], 'only https GIFs');
+assert.ok(!toSearch({ names: [], mins: 3, qs: [], fx: 'giphy', fxi: EFFECTS.giphy.items }).includes('fxi'), 'default items stay out of the link');
+assert.deepEqual(parse(toSearch({ names: [], mins: 3, qs: [], fx: 'snails', fxi: ['🐢'] })).fxi, ['🐢'], 'custom items round-trip');
 
 // config
-const cfg = { names: ['Ana', 'Bo, Jr.', 'Chée & Co'], mins: 2.5, qs: ['What matters most?', 'What do you appreciate?'], fx: 'petals' };
+const cfg = { names: ['Ana', 'Bo, Jr.', 'Chée & Co'], mins: 2.5, qs: ['What matters most?', 'What do you appreciate?'], fx: 'petals', fxi: ['🍂', '⏰'] };
 assert.deepEqual(parse(toSearch(cfg)), cfg, 'round-trips commas, unicode, &');
-assert.deepEqual(parse(''), { names: [], mins: DEFAULT_MINS, qs: [], fx: DEFAULT_FX }, 'empty URL gets defaults');
+assert.deepEqual(parse(''), { names: [], mins: DEFAULT_MINS, qs: [], fx: DEFAULT_FX, fxi: [] }, 'empty URL gets defaults');
 assert.equal(parse('?fx=toString').fx, DEFAULT_FX, 'unknown effect falls back to default');
 assert.ok(!toSearch({ names: [], mins: 3, qs: [], fx: DEFAULT_FX }).includes('fx'), 'default effect stays out of the link');
 assert.equal(parse('?mins=-1').mins, DEFAULT_MINS, 'rejects bad minutes');
