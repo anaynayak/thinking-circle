@@ -9,6 +9,7 @@ export const isComplete = (s, n) => n > 0 && s.spoken.size + s.passed.size >= n;
 
 // Give the floor to i. Never starts a new round: that is the facilitator's call (newRound).
 export function give(s, i) {
+  s.again = s.spoken.has(i);
   s.passed.delete(i);
   s.spoken.add(i);
   s.current = s.last = i;
@@ -32,16 +33,17 @@ export function next(s, n, dir = s.dir) {
 }
 
 // The current speaker passes; they can be offered the floor again by clicking them.
+// Passing on a second turn keeps the first one counted.
 export function pass(s, n) {
   if (s.current < 0) return;
-  s.spoken.delete(s.current);
-  s.passed.add(s.current);
+  if (!s.again) { s.spoken.delete(s.current); s.passed.add(s.current); }
   next(s, n);
 }
 
 export function stop(s) { s.current = -1; }
 
 export function newRound(s) {
+  if (!s.spoken.size && !s.passed.size) return; // nothing happened yet: don't skip a round
   s.spoken.clear();
   s.passed.clear();
   s.current = -1;

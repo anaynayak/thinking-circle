@@ -46,4 +46,15 @@ assert.deepEqual(ids(s), [-1, [], [], 2], 'new round clears marks');
 
 s = newState(); next(s, 0);
 assert.equal(s.current, -1, 'no participants: nothing happens');
+s = newState(); next(s, 2); next(s, 2); next(s, 2); give(s, 0); pass(s, 2);
+assert.deepEqual(ids(s), [-1, [0, 1], [], 1], 'passing on a second turn keeps the first one');
+
+s = newState(); give(s, 0); next(s, 2); pass(s, 2);
+assert.deepEqual(ids(s), [-1, [0], [1], 1], 'last person passing completes the round');
+
+s = newState(); newRound(s); newRound(s);
+assert.equal(s.round, 1, 'New round on an untouched round does not skip ahead');
+
+s = newState(); next(s, 4, -1);
+assert.equal(s.current, 3, 'anticlockwise from a fresh start begins at the last name');
 console.log('ok');

@@ -58,8 +58,8 @@ $('next').onclick = () => act(() => R.next(s, n()));
 $('pass').onclick = () => act(() => R.pass(s, n()));
 $('stop').onclick = () => act(() => R.stop(s));
 $('new-round').onclick = () => act(() => R.newRound(s));
-// Mouse clicks must not leave focus on a circle button, or Space would press it as well as advance.
-$('circle-wrap').addEventListener('mousedown', e => { if (e.target.closest('button')) e.preventDefault(); });
+// Mouse clicks must not leave focus on a button, or Space would press it again instead of advancing.
+document.addEventListener('mousedown', e => { if (e.target.closest('button, summary')) e.preventDefault(); });
 
 document.addEventListener('keydown', e => {
   if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
@@ -73,7 +73,7 @@ document.addEventListener('keydown', e => {
     p: () => R.pass(s, n()),
     Escape: () => R.stop(s),
   };
-  const fn = keys[e.key];
+  const fn = keys[e.key.length === 1 ? e.key.toLowerCase() : e.key];
   if (fn) { e.preventDefault(); act(fn); }
 });
 
