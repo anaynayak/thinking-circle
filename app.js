@@ -1,4 +1,4 @@
-import { parse, toSearch, questionFor } from './config.js';
+import { parse, toSearch, questionFor, EFFECTS } from './config.js';
 import * as R from './round.js';
 
 let cfg = parse(location.search);
@@ -17,7 +17,27 @@ function tick() {
   const t = $('timer');
   const left = s.current < 0 ? cfg.mins * 60000 : endAt - Date.now();
   t.textContent = fmt(left);
-  t.classList.toggle('over', left < 0);
+  const over = s.current >= 0 && left < 0;
+  document.body.classList.toggle('over', over);
+  if (over) drift();
+}
+
+let lastDrift = 0;
+// Fun effects: an emoji floats up from the speaker's name every couple of seconds.
+function drift() {
+  const emoji = EFFECTS[cfg.fx].emoji;
+  if (!emoji || Date.now() - lastDrift < 1500 || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  lastDrift = Date.now();
+  const from = $('circle').children[s.current];
+  const f = document.createElement('span');
+  f.className = 'drift';
+  f.textContent = emoji;
+  f.setAttribute('aria-hidden', 'true');
+  f.style.left = from.style.left;
+  f.style.top = from.style.top;
+  f.style.setProperty('--dx', Math.round(Math.random() * 80 - 40) + 'px');
+  f.onanimationend = () => f.remove();
+  $('circle-wrap').append(f);
 }
 
 function status() {
@@ -42,6 +62,7 @@ function render() {
   $('question').textContent = questionFor(cfg.qs, s.round);
   $('who').textContent = status();
   $('round').textContent = `Round ${s.round}`;
+  document.body.dataset.fx = cfg.fx;
   $('pass').disabled = s.current < 0;
   tick();
 }
@@ -82,13 +103,15 @@ const lines = id => $(id).value.split('\n').map(l => l.trim()).filter(Boolean);
 function fillSettings() {
   $('s-names').value = cfg.names.join('\n');
   $('s-mins').value = cfg.mins;
+  $('s-fx').value = cfg.fx;
   $('s-qs').value = cfg.qs.join('\n');
 }
+$('s-fx').append(...Object.entries(EFFECTS).map(([k, e]) => new Option(e.label + (e.emoji ? ' ' + e.emoji : ''), k)));
 fillSettings();
 if (!n()) $('settings').open = true;
 
 $('save').onclick = async () => {
-  const search = toSearch({ names: lines('s-names'), mins: Number($('s-mins').value) || cfg.mins, qs: lines('s-qs') });
+  const search = toSearch({ names: lines('s-names'), mins: Number($('s-mins').value) || cfg.mins, qs: lines('s-qs'), fx: $('s-fx').value });
   const old = cfg;
   cfg = parse(search);
   history.replaceState(null, '', search);

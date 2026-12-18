@@ -19,7 +19,14 @@
   #question { font-style: italic; color: var(--muted); font-size: clamp(13px, 2vmin, 20px); }
   #who { font-size: clamp(18px, 3.5vmin, 34px); font-weight: 600; }
   #timer { font: 600 clamp(32px, 9vmin, 88px) ui-monospace, monospace; font-variant-numeric: tabular-nums; }
-  #timer.over { color: var(--over); } /* gentle: speakers are never cut off */
+  /* Overtime: gentle only, speakers are never cut off. */
+  body.over:not([data-fx=none]) #timer { color: var(--over); }
+  body.over[data-fx=glow] .name.speaking { animation: glow 3s ease-in-out infinite; }
+  @keyframes glow { 50% { box-shadow: 0 0 22px 8px var(--accent); } }
+  .drift { position: absolute; pointer-events: none; font-size: clamp(20px, 3.5vmin, 34px); animation: drift 5s ease-out forwards; }
+  @keyframes drift { from { transform: translate(-50%, -50%); opacity: 0; } 15% { opacity: 1; }
+                     to { transform: translate(calc(-50% + var(--dx)), -220px); opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { body.over[data-fx=glow] .name.speaking { animation: none; box-shadow: 0 0 16px 4px var(--accent); } }
   #round { color: var(--muted); font-size: .9em; }
   .controls button, #settings button { font: inherit; padding: .4em 1em; border-radius: 6px; border: 1px solid var(--muted); background: transparent; color: var(--fg); cursor: pointer; }
   .controls { display: flex; flex-wrap: wrap; justify-content: center; gap: .5em; }
@@ -27,7 +34,7 @@
   #settings { margin: 1rem; width: min(92vw, 32rem); }
   #settings summary { cursor: pointer; color: var(--muted); }
   #settings label { display: block; margin-top: .7em; }
-  #settings textarea, #settings input { width: 100%; font: inherit; padding: .4em; background: transparent; color: var(--fg); border: 1px solid var(--muted); border-radius: 6px; }
+  #settings textarea, #settings input, #settings select { width: 100%; font: inherit; padding: .4em; background: transparent; color: var(--fg); border: 1px solid var(--muted); border-radius: 6px; }
   #settings .row { display: flex; gap: .5em; margin-top: .8em; }
   .hint { color: var(--muted); font-size: .85em; }
 </style>
@@ -55,6 +62,7 @@
     <label>Participants (one per line, in seating order)
       <textarea id="s-names" rows="6"></textarea></label>
     <label>Minutes per turn <input id="s-mins" type="number" min="0.5" step="0.5"></label>
+    <label>When time runs over <select id="s-fx"></select></label>
     <label>Questions, one per round (the last one repeats)
       <textarea id="s-qs" rows="3" placeholder="What do we want to think about?&#10;What do you appreciate in each other?"></textarea></label>
     <div class="row">

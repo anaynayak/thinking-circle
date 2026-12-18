@@ -1,12 +1,14 @@
 // Run: node test.mjs
 import assert from 'node:assert/strict';
-import { parse, toSearch, questionFor, DEFAULT_MINS } from './config.js';
+import { parse, toSearch, questionFor, DEFAULT_MINS, DEFAULT_FX } from './config.js';
 import { newState, give, next, pass, stop, newRound, isComplete } from './round.js';
 
 // config
-const cfg = { names: ['Ana', 'Bo, Jr.', 'Chée & Co'], mins: 2.5, qs: ['What matters most?', 'What do you appreciate?'] };
+const cfg = { names: ['Ana', 'Bo, Jr.', 'Chée & Co'], mins: 2.5, qs: ['What matters most?', 'What do you appreciate?'], fx: 'petals' };
 assert.deepEqual(parse(toSearch(cfg)), cfg, 'round-trips commas, unicode, &');
-assert.deepEqual(parse(''), { names: [], mins: DEFAULT_MINS, qs: [] }, 'empty URL gets defaults');
+assert.deepEqual(parse(''), { names: [], mins: DEFAULT_MINS, qs: [], fx: DEFAULT_FX }, 'empty URL gets defaults');
+assert.equal(parse('?fx=toString').fx, DEFAULT_FX, 'unknown effect falls back to default');
+assert.ok(!toSearch({ names: [], mins: 3, qs: [], fx: DEFAULT_FX }).includes('fx'), 'default effect stays out of the link');
 assert.equal(parse('?mins=-1').mins, DEFAULT_MINS, 'rejects bad minutes');
 assert.equal(parse('?mins=abc').mins, DEFAULT_MINS, 'rejects non-numeric minutes');
 assert.deepEqual(parse('?n=%20&n=Ana').names, ['Ana'], 'drops blank names');

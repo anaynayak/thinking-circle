@@ -12,6 +12,8 @@ index.html?n=Asha&n=Ben&n=Chen&mins=3&q=What+do+we+most+need+to+think+about%3F&q
 1. `n` - one per participant, in seating order.
 2. `mins` - minutes per turn (default 3).
 3. `q` - one per round, in order. The last one repeats once they run out.
+4. `fx` - what happens when a turn runs over: `colour` (default, timer turns amber), `none`, `glow`,
+   or the fun ones `bubbles`, `petals`, `snails` (emoji drift up from the speaker's name).
 
 Edit these in the Settings panel and press "Save & copy link". Saving keeps the current round
 unless you changed the participants.
