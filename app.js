@@ -6,6 +6,8 @@ let s = R.newState();
 let endAt = 0;
 const $ = id => document.getElementById(id);
 const n = () => cfg.names.length;
+// Whole seconds, so a mins value like 1.6667 (from 100 s in Settings) times exactly 100 s.
+const turnMs = () => Math.round(cfg.mins * 60) * 1000;
 
 function fmt(ms) {
   // Show 0:01 -> 0:00 -> +0:01, never skipping 0:00.
@@ -15,7 +17,7 @@ function fmt(ms) {
 
 function tick() {
   const t = $('timer');
-  const left = s.current < 0 ? cfg.mins * 60000 : endAt - Date.now();
+  const left = s.current < 0 ? turnMs() : endAt - Date.now();
   t.textContent = fmt(left);
   const over = s.current >= 0 && left < 0;
   document.body.classList.toggle('over', over);
@@ -71,7 +73,7 @@ function render() {
 function act(fn) {
   const before = s.current;
   fn();
-  if (s.current >= 0 && s.current !== before) endAt = Date.now() + cfg.mins * 60000;
+  if (s.current >= 0 && s.current !== before) endAt = Date.now() + turnMs();
   render();
 }
 
@@ -102,7 +104,7 @@ document.addEventListener('keydown', e => {
 const lines = id => $(id).value.split('\n').map(l => l.trim()).filter(Boolean);
 function fillSettings() {
   $('s-names').value = cfg.names.join('\n');
-  $('s-mins').value = cfg.mins;
+  $('s-secs').value = Math.round(cfg.mins * 60);
   $('s-fx').value = cfg.fx;
   $('s-qs').value = cfg.qs.join('\n');
 }
@@ -111,7 +113,7 @@ fillSettings();
 if (!n()) $('settings').open = true;
 
 $('save').onclick = async () => {
-  const search = toSearch({ names: lines('s-names'), mins: Number($('s-mins').value) || cfg.mins, qs: lines('s-qs'), fx: $('s-fx').value });
+  const search = toSearch({ names: lines('s-names'), mins: +(Number($('s-secs').value) / 60).toFixed(4) || cfg.mins, qs: lines('s-qs'), fx: $('s-fx').value });
   const old = cfg;
   cfg = parse(search);
   history.replaceState(null, '', search);
