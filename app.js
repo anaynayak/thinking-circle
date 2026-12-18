@@ -112,6 +112,7 @@ function render() {
     b.onclick = () => act(() => R.give(s, i));
     return b;
   }));
+  $('circle').style.setProperty('--n', n());
   $('question').textContent = questionFor(cfg.qs, s.round);
   $('who').textContent = status();
   $('round').textContent = `Round ${s.round}`;
