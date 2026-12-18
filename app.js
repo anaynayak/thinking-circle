@@ -24,7 +24,8 @@ function tick() {
   document.body.classList.toggle('over', over);
   if (!over) { if ($('fx-layer').childElementCount > 1 || $('cracks').childElementCount) clearFx(); return; }
   const k = intensity(-left, turnMs());
-  document.body.style.setProperty('--glow-speed', Math.max(0.4, 3 / 2 ** k) + 's');
+  // Whole steps only: changing the duration mid-animation jumps its phase, so per-tick updates stutter.
+  document.body.style.setProperty('--glow-speed', Math.max(0.4, 3 / 2 ** Math.floor(k)) + 's');
   const e = EFFECTS[cfg.fx];
   if (!e.every || Date.now() - lastSpawn < spawnEvery(k, e.every)) return;
   lastSpawn = Date.now();
@@ -155,6 +156,7 @@ const lines = id => $(id).value.split('\n').map(l => l.trim()).filter(Boolean);
 function fillSettings() {
   $('s-names').value = cfg.names.join('\n');
   $('s-secs').value = Math.round(cfg.mins * 60);
+  $('s-qs').value = cfg.qs.join('\n');
   $('s-fx').value = cfg.fx;
   showFxItems(fxItems(cfg));
 }
@@ -164,7 +166,6 @@ function showFxItems(items) {
   $('s-fxi-label').hidden = !has;
   $('s-fxi-label').firstChild.textContent = EFFECTS[$('s-fx').value].kind === 'gif' ? 'GIF URLs, one per line' : 'Emoji, one per line (each later one appears as overtime grows)';
   $('s-fxi').value = has ? items.join('\n') : '';
-  $('s-qs').value = cfg.qs.join('\n');
 }
 $('s-fx').append(...Object.entries(EFFECTS).map(([k, e]) => new Option(e.label + (e.emoji ? ' ' + e.emoji : ''), k)));
 $('s-fx').onchange = () => showFxItems(EFFECTS[$('s-fx').value].items || []);
@@ -178,6 +179,7 @@ $('save').onclick = async () => {
   history.replaceState(null, '', search);
   // Keep the round going unless the circle itself changed.
   if (cfg.names.join('\n') !== old.names.join('\n')) s = R.newState();
+  clearFx();
   fillSettings();
   render();
   try {

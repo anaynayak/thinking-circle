@@ -18,6 +18,7 @@ assert.ok(segs(4) > segs(0), 'cracks get longer with intensity');
 assert.ok(EFFECTS.giphy.items.every(u => u.startsWith('https://media.giphy.com/media/')));
 assert.deepEqual(fxItems(parse('?fx=giphy')), EFFECTS.giphy.items, 'defaults when the link has none');
 assert.deepEqual(fxItems(parse('?fx=giphy&fxi=javascript:alert(1)&fxi=https://x.test/a.gif')), ['https://x.test/a.gif'], 'only https GIFs');
+assert.deepEqual(fxItems(parse('?fx=giphy&fxi=http://x.test/a.gif')), EFFECTS.giphy.items, 'no valid GIFs: defaults');
 assert.ok(!toSearch({ names: [], mins: 3, qs: [], fx: 'giphy', fxi: EFFECTS.giphy.items }).includes('fxi'), 'default items stay out of the link');
 assert.deepEqual(parse(toSearch({ names: [], mins: 3, qs: [], fx: 'snails', fxi: ['🐢'] })).fxi, ['🐢'], 'custom items round-trip');
 

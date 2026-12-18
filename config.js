@@ -43,8 +43,9 @@ export function toSearch({ names, mins, qs, fx = DEFAULT_FX, fxi = [] }) {
 
 // The effect's contents: the link's own list, else the defaults. GIFs from a link must be https URLs.
 export function fxItems({ fx, fxi }) {
-  const items = fxi.length ? fxi : EFFECTS[fx].items || [];
-  return EFFECTS[fx].kind === 'gif' ? items.filter(u => /^https:\/\//i.test(u)) : items;
+  const defaults = EFFECTS[fx].items || [];
+  const items = EFFECTS[fx].kind === 'gif' ? fxi.filter(u => /^https:\/\//i.test(u)) : fxi;
+  return items.length ? items : defaults;
 }
 
 // One question per round; the last one repeats once the list runs out.
