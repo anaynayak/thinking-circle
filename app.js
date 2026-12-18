@@ -1,97 +1,115 @@
-import { parse, toSearch } from './config.js';
+import { parse, toSearch, questionFor } from './config.js';
+import * as R from './round.js';
 
-const cfg = parse(location.search);
-const $ = id => document.getElementById(id);
-let current = -1;          // index of speaker, -1 = nobody
-let spoken = new Set();    // who has had a turn this round
-let round = 1;
+let cfg = parse(location.search);
+let s = R.newState();
 let endAt = 0;
+const $ = id => document.getElementById(id);
+const n = () => cfg.names.length;
 
 function fmt(ms) {
-  const s = Math.ceil(Math.abs(ms) / 1000);
-  return `${ms < 0 ? '+' : ''}${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  // Show 0:01 -> 0:00 -> +0:01, never skipping 0:00.
+  const secs = ms >= 0 ? Math.ceil(ms / 1000) : Math.floor(-ms / 1000);
+  return `${ms < 0 && secs ? '+' : ''}${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
 }
 
 function tick() {
   const t = $('timer');
-  if (current < 0) { t.textContent = fmt(cfg.mins * 60000); t.classList.remove('over'); return; }
-  const left = endAt - Date.now();
+  const left = s.current < 0 ? cfg.mins * 60000 : endAt - Date.now();
   t.textContent = fmt(left);
   t.classList.toggle('over', left < 0);
 }
 
+function status() {
+  if (s.current >= 0) return cfg.names[s.current];
+  if (!n()) return 'Add participants in Settings';
+  if (R.isComplete(s, n())) return s.passed.size ? 'Offer the floor again to those who passed' : 'Round complete';
+  return s.spoken.size || s.passed.size ? 'Paused' : 'Click a name or press Next to begin';
+}
+
 function render() {
-  const n = cfg.names.length;
   $('circle').replaceChildren(...cfg.names.map((name, i) => {
     const b = document.createElement('button');
-    b.className = 'name' + (i === current ? ' speaking' : spoken.has(i) ? ' done' : '');
+    b.className = 'name' + (i === s.current ? ' speaking' : s.passed.has(i) ? ' passed' : s.spoken.has(i) ? ' done' : '');
     b.textContent = name;
     b.title = 'Give the floor to ' + name;
-    const a = 2 * Math.PI * i / n - Math.PI / 2;
+    const a = 2 * Math.PI * i / n() - Math.PI / 2;
     b.style.left = 50 + 42 * Math.cos(a) + '%';
     b.style.top = 50 + 42 * Math.sin(a) + '%';
-    b.onclick = () => start(i);
+    b.onclick = () => act(() => R.give(s, i));
     return b;
   }));
-  $('question').textContent = cfg.q;
-  $('who').textContent = current < 0 ? (n ? 'Click a name to begin' : 'Add participants in Settings') : cfg.names[current];
-  $('round').textContent = `Round ${round}`;
+  $('question').textContent = questionFor(cfg.qs, s.round);
+  $('who').textContent = status();
+  $('round').textContent = `Round ${s.round}`;
+  $('pass').disabled = s.current < 0;
   tick();
 }
 
-function start(i) {
-  if (spoken.size === cfg.names.length) { spoken.clear(); round++; }
-  current = i;
-  spoken.add(i);
-  endAt = Date.now() + cfg.mins * 60000;
+// Run a state change; restart the timer if the floor moved to someone.
+function act(fn) {
+  const before = s.current;
+  fn();
+  if (s.current >= 0 && s.current !== before) endAt = Date.now() + cfg.mins * 60000;
   render();
 }
 
-function next() {
-  const n = cfg.names.length;
-  if (!n) return;
-  if (spoken.size === n) { stop(); return; }
-  let i = current;
-  do i = (i + 1) % n; while (spoken.has(i));
-  start(i);
-}
+$('next').onclick = () => act(() => R.next(s, n()));
+$('pass').onclick = () => act(() => R.pass(s, n()));
+$('stop').onclick = () => act(() => R.stop(s));
+$('new-round').onclick = () => act(() => R.newRound(s));
+// Mouse clicks must not leave focus on a circle button, or Space would press it as well as advance.
+$('circle-wrap').addEventListener('mousedown', e => { if (e.target.closest('button')) e.preventDefault(); });
 
-function stop() {
-  current = -1;
-  if (spoken.size === cfg.names.length) { spoken.clear(); round++; }
-  render();
-}
-
-$('next').onclick = next;
-$('stop').onclick = stop;
 document.addEventListener('keydown', e => {
+  if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.target.closest('input, textarea')) return;
-  if (e.key === ' ' || e.key === 'ArrowRight') { e.preventDefault(); next(); }
-  if (e.key === 'Escape') stop();
+  // A keyboard-focused button or summary keeps its native Space behaviour.
+  if (e.key === ' ' && e.target.closest('button, summary')) return;
+  const keys = {
+    ' ': () => R.next(s, n()),
+    ArrowRight: () => R.next(s, n(), 1),
+    ArrowLeft: () => R.next(s, n(), -1),
+    p: () => R.pass(s, n()),
+    Escape: () => R.stop(s),
+  };
+  const fn = keys[e.key];
+  if (fn) { e.preventDefault(); act(fn); }
 });
 
 // Settings
-$('s-names').value = cfg.names.join('\n');
-$('s-mins').value = cfg.mins;
-$('s-q').value = cfg.q;
-if (!cfg.names.length) $('settings').open = true;
+const lines = id => $(id).value.split('\n').map(l => l.trim()).filter(Boolean);
+function fillSettings() {
+  $('s-names').value = cfg.names.join('\n');
+  $('s-mins').value = cfg.mins;
+  $('s-qs').value = cfg.qs.join('\n');
+}
+fillSettings();
+if (!n()) $('settings').open = true;
+
 $('save').onclick = async () => {
-  const search = toSearch({
-    names: $('s-names').value.split('\n').map(s => s.trim()).filter(Boolean),
-    mins: Number($('s-mins').value) || cfg.mins,
-    q: $('s-q').value.trim(),
-  });
-  const url = location.origin + location.pathname + search;
-  try { await navigator.clipboard.writeText(url); } catch { /* clipboard blocked: URL bar still has it */ }
-  location.search = search;
+  const search = toSearch({ names: lines('s-names'), mins: Number($('s-mins').value) || cfg.mins, qs: lines('s-qs') });
+  const old = cfg;
+  cfg = parse(search);
+  history.replaceState(null, '', search);
+  // Keep the round going unless the circle itself changed.
+  if (cfg.names.join('\n') !== old.names.join('\n')) s = R.newState();
+  fillSettings();
+  render();
+  try {
+    await navigator.clipboard.writeText(location.href);
+    $('saved').textContent = 'Link copied.';
+  } catch {
+    $('saved').textContent = 'Saved. Copy the link from the address bar.';
+  }
 };
 $('shuffle').onclick = () => {
-  const lines = $('s-names').value.split('\n').filter(s => s.trim());
-  for (let i = lines.length - 1; i > 0; i--) {
+  const l = lines('s-names');
+  for (let i = l.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
-    [lines[i], lines[j]] = [lines[j], lines[i]];
+    [l[i], l[j]] = [l[j], l[i]];
   }
-  $('s-names').value = lines.join('\n');
+  $('s-names').value = l.join('\n');
 };
 
 setInterval(tick, 250);
